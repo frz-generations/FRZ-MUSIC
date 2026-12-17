@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FRZ Music</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Manjari:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0c29;--glass:#ffffff12;--ink:#f6f4ff;--dim:#aca8d4;--sun:#ffb627}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",Manjari,sans-serif;padding-bottom:140px}
+#bg{position:fixed;inset:-80px;z-index:-1;background:#2a1f6b center/cover;filter:blur(70px) brightness(.4);transition:background-image .6s}
+a{color:inherit;text-decoration:none}
+header,main{max-width:960px;margin:auto;padding:16px 20px}
+header{display:flex;justify-content:space-between;align-items:center}
+header b{font-size:1.5rem;font-weight:800;color:var(--sun)}
+h1{font-size:clamp(2.2rem,8vw,4.5rem);font-weight:800;line-height:1.05;margin:0 0 8px;overflow-wrap:anywhere}
+h2{margin:36px 0 12px}
+.hero{display:flex;gap:28px;align-items:end;flex-wrap:wrap;margin:16px 0 24px}
+.hero>.art{width:min(240px,70vw);box-shadow:0 24px 60px #0009}
+.hero>div:last-child{flex:1;min-width:220px}
+.art{aspect-ratio:1;border-radius:10px;flex:none;background:linear-gradient(135deg,#ffb627,#c2378f 55%,#3b2fb0) center/cover;display:grid;place-items:center;font-weight:800;font-size:1.4rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px}
+.grid b{display:block;margin-top:8px}
+.grid .art{width:100%;transition:transform .2s}
+.grid a:hover .art{transform:translateY(-6px)}
+.song{display:flex;gap:14px;align-items:center;border-radius:10px;padding:8px;cursor:pointer}
+.song:hover,.on{background:var(--glass)}
+.on b{color:var(--sun)}
+.song .art{width:52px;font-size:1.1rem}
+.song span{flex:1;min-width:0;overflow-wrap:anywhere}
+small{display:block;color:var(--dim)}
+button,input{font:inherit;border:0;border-radius:99px;padding:10px 18px}
+button{background:var(--sun);color:#14123a;font-weight:600;cursor:pointer}
+.ghost,.ic{background:var(--glass);color:var(--ink)}
+.ic{width:42px;height:42px;padding:9px;border-radius:50%;flex:none}
+.ic svg{width:100%;height:100%;fill:currentColor;display:block}
+.big{width:64px;height:64px;padding:16px;background:var(--sun);color:#14123a}
+input{width:100%;margin:6px 0;background:var(--glass);color:var(--ink)}
+label{display:block;margin-top:10px;color:var(--dim)}
+input[type=range]{padding:0;background:none;accent-color:var(--sun)}
+#mini{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:940px;margin:auto;background:#1c1950ee;border-radius:16px;padding:10px;box-shadow:0 10px 40px #000a}
+#mini .song{padding:0;background:none}
+#prog{height:3px;background:var(--sun);width:0;margin-top:8px;border-radius:3px}
+#full{position:fixed;inset:0;background:#0e0c29ee;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:24px;text-align:center}
+#full[hidden],#mini[hidden]{display:none}
+#disc{width:min(320px,72vw,40vh);border-radius:50%;border:14px solid #050410;box-shadow:0 0 0 2px #ffffff30,0 30px 80px #000c;animation:spin 12s linear infinite paused}
+.playing #disc{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.row{display:flex;gap:14px;align-items:center;justify-content:center;width:min(420px,100%)}
+.on-btn{color:var(--sun)}
+dialog{border:0;border-radius:16px;background:#201d55;color:var(--ink);width:min(340px,90vw)}
+dialog::backdrop{background:#000a}
+#toast{position:fixed;top:16px;left:50%;translate:-50% 0;background:var(--sun);color:#14123a;padding:8px 18px;border-radius:99px;z-index:9;max-width:90vw}
+#toast:empty{display:none}
+
+:root{--pink:#ff3d8b;--cyan:#2de2e6}
+#bg{background-color:#1b0f4d;background-image:radial-gradient(circle at 15% 20%,#ff3d8b 0,transparent 35%),radial-gradient(circle at 85% 15%,#2de2e6 0,transparent 32%),radial-gradient(circle at 70% 80%,#7b3dff 0,transparent 40%),radial-gradient(circle at 15% 85%,#ffb627 0,transparent 30%);background-size:cover;filter:blur(60px) brightness(.6);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:scale(1.15) rotate(8deg)}}
+header b,h1{background:linear-gradient(90deg,var(--sun),var(--pink),var(--cyan),var(--sun));background-size:300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
+@keyframes shine{to{background-position:300%}}
+h1{padding-bottom:.1em}
+button:not(.ghost,.ic),.big{background:linear-gradient(120deg,var(--sun),var(--pink));box-shadow:0 8px 24px #ff3d8b55}
+button{transition:transform .15s}button:active{transform:scale(.94)}
+.ghost,.song,#mini{border:1px solid #ffffff24}
+.song{background:#ffffff0d;margin:8px 0;backdrop-filter:blur(12px)}
+#mini .song{border:0}
+.song:hover{transform:translateX(4px);background:#ffffff1f}
+.stage{display:flex;flex-wrap:wrap-reverse;align-items:center;justify-content:space-between;gap:32px;padding:24px 0}
+.stage>div:first-child{flex:1;min-width:260px}
+.stage h1{font-size:clamp(3.2rem,13vw,7rem)}
+.vinyl{width:min(300px,70vw);aspect-ratio:1;margin:auto;border-radius:50%;background:radial-gradient(circle,#14123a 0 3%,var(--sun) 4% 14%,var(--pink) 15% 30%,transparent 31%),repeating-radial-gradient(#08061a 0 3px,#221d44 4px 5px);box-shadow:0 0 70px #ff3d8baa,0 0 140px #2de2e655;animation:spin 7s linear infinite}
+.eq{display:flex;gap:5px;height:56px;align-items:end;margin-top:28px}
+.eq i{flex:1;max-width:10px;height:100%;border-radius:5px;background:linear-gradient(var(--cyan),var(--pink));transform-origin:bottom;animation:eq .9s ease-in-out infinite alternate}
+@keyframes eq{from{transform:scaleY(.15)}}
+.grid a>.art{position:relative;box-shadow:0 14px 34px #0008}
+.grid a>.art::after{content:"▶\FE0E";position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sun);color:#14123a;font-size:1rem}
+.grid a:nth-child(3n+2)>.art{background-color:#2de2e6;background-blend-mode:screen}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<header><a href="/" data-l><b>FRZ Music</b></a><a href="/admin" data-l><button class="ghost">Upload</button></a></header>
+<main id="view">Loading songs…</main>
+<div id="mini" hidden><div class="song" id="open"><div class="art" id="mart"></div><span id="now"></span><button class="ic" data-c="pp" aria-label="Play or pause"></button><button class="ic" data-c="next" aria-label="Next"></button></div><div id="prog"></div></div>
+<div id="full" hidden role="dialog" aria-label="Now playing">
+ <button class="ghost" data-c="close">Close player</button>
+ <div class="art" id="disc"></div><div id="fname"></div>
+ <div class="row"><small id="t">0:00</small><input type="range" id="seek" value="0" aria-label="Seek"><small id="d">0:00</small></div>
+ <div class="row"><button class="ic" data-c="shuffle" aria-label="Shuffle"></button><button class="ic" data-c="prev" aria-label="Previous"></button><button class="ic big" data-c="pp" aria-label="Play or pause"></button><button class="ic" data-c="next" aria-label="Next"></button><button class="ic" data-c="repeat" aria-label="Repeat one"></button></div>
+</div>
+<dialog id="dlg"><p>This song is locked. Enter its password.</p><input id="pw" type="password" aria-label="Song password"><button id="unlock">Unlock</button> <button class="ghost" id="cancel">Cancel</button></dialog>
+<div id="toast" role="status"></div>
+<audio id="a" preload="auto"></audio>
+<script src="/config.js"></script>
+<script>
+const $=id=>document.getElementById(id), a=$("a"), view=$("view");
+let songs=[], queue=[], cur=-1, shuffle=false, pending, opened={};
+try{opened=JSON.parse(sessionStorage.frzOpen||"{}")}catch{}
+const I={play:"M8 5v14l11-7z",pause:"M6 5h4v14H6zm8 0h4v14h-4z",next:"M6 5l10 7-10 7zM17 5h2v14h-2z",prev:"M18 5L8 12l10 7zM5 5h2v14H5z",shuffle:"M4 6h3l9 10h2v-3l4 4-4 4v-3h-3L6 8H4zm0 10h2l3-3 1.4 1.5L7 18H4zm9-7l2-3h3V3l4 4-4 4V8h-2l-1.6 2.5z",repeat:"M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",share:"M14 9V5l8 7-8 7v-4c-6 0-9 2-11 5 1-6 4-10 11-11z"};
+const icon=n=>`<svg viewBox="0 0 24 24"><path d="${I[n]}"/></svg>`;
+document.querySelectorAll("[data-c]").forEach(b=>{if(I[b.dataset.c])b.innerHTML=icon(b.dataset.c)});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const slug=s=>String(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"-").replace(/^-|-$/g,"")||"untitled";
+const enc=encodeURIComponent;
+const albumPath=s=>"/albums/"+enc(s.albumSlug), link=s=>albumPath(s)+"/"+enc(s.slug);
+const driveId=u=>(u.match(/\/d\/([\w-]+)/)||u.match(/[?&]id=([\w-]+)/)||u.match(/^([\w-]{20,})$/)||[])[1];
+const img=id=>id&&/^[\w-]+$/.test(id)?`https://drive.google.com/thumbnail?id=${id}&sz=w600`:"";
+const albumImg=k=>img(songs.filter(s=>s.albumSlug===k&&s.albumCover).pop()?.albumCover);
+const songImg=s=>img(s.cover)||albumImg(s.albumSlug);
+const bgi=u=>u?`background-image:url('${u}')`:"";
+const art=(u,t="")=>`<div class="art" style="${bgi(u)}">${u?"":esc(t)}</div>`;
+const full=s=>opened[s.id]||s, locked=s=>!full(s).driveId;
+const time=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
+const toast=m=>{$("toast").textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").textContent="",3500)};
+
+const rows=list=>list.map(x=>{const s=full(x),l=locked(x);return `<div class="song ${queue[cur]?.id===s.id?"on":""}" data-play="${esc(s.id)}" tabindex="0">${art(l?"":songImg(s),l?"🔒":"♪")}<span><b>${l?"Secret song":esc(s.title)}</b><small>${l?"Tap to unlock":esc(s.artist)}</small></span><button class="ic" data-share="${esc(s.id)}" aria-label="Share">${icon("share")}</button></div>`}).join("");
+const hero=(u,title,sub,buttons)=>`<div class="hero">${art(u,"♪")}<div><h1>${esc(title)}</h1><p>${esc(sub)}</p>${buttons}</div></div>`;
+
+const stage=note=>{const open=songs.filter(x=>!locked(x)), r=open[Math.floor(Math.random()*open.length)];
+  return `<div class="stage"><div><h1>Turn it up.</h1><p>${esc(note)}</p>${r?`<button data-play="${esc(r.id)}">Play something</button>`:`<a href="/admin" data-l><button>Add a song</button></a>`}
+  <div class="eq" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="animation-delay:-${(i*7%11)/10}s"></i>`).join("")}</div></div><div class="vinyl" aria-hidden="true"></div></div>`};
+function render(){
+  const p=location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if(!queue[cur]) $("bg").style.backgroundImage=p[1]&&albumImg(p[1])?`url('${albumImg(p[1])}')`:"";
+  if(p[0]==="admin") return admin();
+  if(p[0]==="albums"&&p[1]){
+    const list=songs.filter(s=>s.albumSlug===p[1]), one=p[2]&&list.find(s=>s.slug===p[2]);
+    if(!list.length||(p[2]&&!one)) return view.innerHTML="<h1>Not found</h1><a href='/' data-l>See all albums</a>";
+    if(one){const s=full(one),l=locked(one);
+      view.innerHTML=hero(l?"":songImg(s),l?"Secret song":s.title,l?"Locked with a password":s.artist,`<button data-play="${esc(s.id)}">${l?"Unlock":"Play song"}</button> <a data-l href="${albumPath(s)}"><button class="ghost">Open album</button></a>`)+rows([one]);
+    } else view.innerHTML=hero(albumImg(p[1]),list[0].album,list.length+" songs",`<button data-play="${esc((list.find(s=>!locked(s))||list[0]).id)}">Play album</button> <button class="ghost" data-copy="${albumPath(list[0])}">Share album</button>`)+rows(list);
+    return;
+  }
+  const albums=[...new Map(songs.map(s=>[s.albumSlug,s.album]))];
+  view.innerHTML=stage(songs.length?"Your songs, your albums, one tap away.":"Your stage is ready. Add the first song.")+(songs.length?`<h2>Albums</h2><div class="grid">${albums.map(([k,n])=>`<a data-l href="/albums/${enc(k)}">${art(albumImg(k),n)}<b>${esc(n)}</b></a>`).join("")}</div><h2>All songs</h2>${rows([...songs].reverse())}`:"");
+}
+
+function ask(s){pending=s;$("pw").value="";$("dlg").showModal()}
+$("cancel").onclick=()=>$("dlg").close();
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("unlock").click()};
+$("unlock").onclick=async()=>{
+  try{
+    const j=await post({action:"unlock",id:pending.id,password:$("pw").value});
+    opened[pending.id]=j.song; try{sessionStorage.frzOpen=JSON.stringify(opened)}catch{}
+    $("dlg").close(); render(); play(pending.id);
+  }catch(e){toast(e.message)}
+};
+function play(id){
+  const s=songs.find(x=>x.id===id); if(!s) return;
+  if(locked(s)) return ask(s);
+  const list=location.pathname.startsWith("/albums/")?songs.filter(x=>x.albumSlug===s.albumSlug):[...songs].reverse();
+  queue=list.filter(x=>!locked(x)).map(full);
+  cur=queue.findIndex(x=>x.id===id); start();
+}
+function start(){
+  const s=queue[cur], u=songImg(s);
+  a.src=`https://www.googleapis.com/drive/v3/files/${s.driveId}?alt=media&key=${API_KEY}`; a.play().catch(()=>{});
+  $("mini").hidden=false;
+  $("now").innerHTML=`<b>${esc(s.title)}</b><small>${esc(s.artist)}</small>`;
+  $("fname").innerHTML=`<h2 style="margin:0">${esc(s.title)}</h2><small>${esc(s.artist)} in ${esc(s.album)}</small>`;
+  for(const i of ["mart","disc","bg"]) $(i).style.backgroundImage=u?`url('${u}')`:"";
+  if("mediaSession" in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist,album:s.album,artwork:u?[{src:u,sizes:"512x512"}]:[]});
+  document.title=s.title+" | FRZ Music";
+  if(!location.pathname.startsWith("/admin")) render();
+}
+function step(n){
+  if(!queue.length) return;
+  if(shuffle&&queue.length>1) n=1+Math.floor(Math.random()*(queue.length-1));
+  cur=(cur+n+queue.length)%queue.length; start();
+}
+const ctl={pp:()=>a.paused?a.play():a.pause(),prev:()=>step(-1),next:()=>step(1),close:()=>$("full").hidden=true,
+  shuffle:b=>b.classList.toggle("on-btn",shuffle=!shuffle),repeat:b=>b.classList.toggle("on-btn",a.loop=!a.loop)};
+a.onended=()=>step(1);
+a.onplay=a.onpause=()=>{document.querySelectorAll('[data-c="pp"]').forEach(b=>b.innerHTML=icon(a.paused?"play":"pause"));document.body.classList.toggle("playing",!a.paused)};
+a.ontimeupdate=()=>{const p=a.currentTime/a.duration*100||0;$("t").textContent=time(a.currentTime);$("d").textContent=time(a.duration);$("seek").value=p;$("prog").style.width=p+"%"};
+a.onerror=()=>toast("Can’t play. Check the file’s Drive sharing and the API key.");
+$("seek").oninput=e=>{if(a.duration)a.currentTime=e.target.value/100*a.duration};
+if("mediaSession" in navigator){
+  const h={play:()=>a.play(),pause:()=>a.pause(),previoustrack:()=>step(-1),nexttrack:()=>step(1),seekto:d=>a.currentTime=d.seekTime};
+  for(const k in h) navigator.mediaSession.setActionHandler(k,h[k]);
+}
+
+async function post(body){
+  const j=await (await fetch(SCRIPT_URL,body?{method:"POST",body:JSON.stringify(body)}:undefined)).json();
+  if(j.error) throw new Error(j.error);
+  return j;
+}
+const shrink=async f=>{
+  if(!f) return "";
+  const b=await createImageBitmap(f), m=Math.min(b.width,b.height), c=document.createElement("canvas");
+  c.width=c.height=600;
+  c.getContext("2d").drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,600,600);
+  return c.toDataURL("image/jpeg",.82).split(",")[1];
+};
+
+function admin(){} // the upload page lives in upload.js
+
+async function copy(path){
+  const url=location.origin+path;
+  if(navigator.share) return navigator.share({title:"FRZ Music",url}).catch(()=>{});
+  try{await navigator.clipboard.writeText(url);toast("Link copied")}catch{toast(url)}
+}
+document.onclick=async e=>{
+  const t=e.target.closest("[data-c],[data-share],[data-l],[data-play],[data-copy],[data-del],#open"); if(!t) return;
+  const d=t.dataset;
+  if(d.c) ctl[d.c](t);
+  else if(d.share) copy(link(songs.find(s=>s.id===d.share)));
+  else if("l" in d){e.preventDefault();history.pushState(null,"",t.getAttribute("href"));render();scrollTo(0,0)}
+  else if(d.play) play(d.play);
+  else if(d.copy) copy(d.copy);
+  else if(d.del){
+    if(t.textContent!=="Confirm delete") return t.textContent="Confirm delete";
+    try{songs=(await post({action:"delete",key:$("key").value,id:d.del})).songs;t.parentElement.remove()}catch(x){toast(x.message)}
+  } else if(t.id==="open") $("full").hidden=false;
+};
+document.onkeydown=e=>{if(e.key==="Enter"&&e.target.dataset.play)play(e.target.dataset.play);if(e.key==="Escape")$("full").hidden=true};
+onpopstate=render;
+post().then(j=>{songs=j.songs;render()}).catch(()=>view.innerHTML=stage("Couldn’t load songs. Check config.js and the Apps Script deployment."));
+</script>
+<script src="/upload.js"></script>
+</body>
+</html>
