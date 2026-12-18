@@ -22,6 +22,7 @@ function forget(id) {
 
 /* ---------- helpers ---------- */
 const I = {
+  dl: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z", ok: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   play: "M8 5v14l11-7z", pause: "M6 5h4v14H6zm8 0h4v14h-4z", next: "M6 5l10 7-10 7zM17 5h2v14h-2z", prev: "M18 5L8 12l10 7zM5 5h2v14H5z",
   shuffle: "M4 6h3l9 10h2v-3l4 4-4 4v-3h-3L6 8H4zm0 10h2l3-3 1.4 1.5L7 18H4zm9-7l2-3h3V3l4 4-4 4V8h-2l-1.6 2.5z",
   repeat: "M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",
@@ -84,6 +85,7 @@ const rows = (list, showAlbum) => list.map(x => {
   return `<div class="song${on ? " on" : ""}" data-play="${esc(s.id)}" tabindex="0">${l ? art("", "🔒", "lock") : art(songImg(s))}<span><b>${l ? "Secret song" : esc(s.title)}</b><small>${l ? "Tap to unlock" : esc(s.artist) + (showAlbum ? " · " + esc(s.album) : "")}</small></span>`
     + (l ? "" : `<button class="ic" data-q="${esc(s.id)}" aria-label="Add to queue" title="Add to queue">${icon("qadd")}</button>`)
     + (opened[s.id] ? `<button class="ic" data-relock="${esc(s.id)}" aria-label="Lock again" title="Lock again">${icon("lock")}</button>` : "")
+    + (l ? "" : `<button class="ic" data-off="${esc(s.id)}" aria-label="Save for offline" title="Save for offline">${icon("dl")}${icon("ok")}</button>`)
     + `<button class="ic" data-share="${esc(s.id)}" aria-label="Share" title="Share">${icon("share")}</button></div>`;
 }).join("");
 const hero = (u, title, sub, btns) => `<div class="hero">${art(u)}<div><h1>${esc(title)}</h1><p>${esc(sub)}</p><div class="acts">${btns}</div></div></div>`;
