@@ -9,21 +9,20 @@
 
   let pw = null, fallbackVideo = null;
 
-  const css = `*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;gap:12px;align-items:center;padding:12px;background:radial-gradient(circle at 100% 0,#d6ff3d33,transparent 50%) #121213;color:#f3f0e8;font:14px/1.3 system-ui,sans-serif;overflow:hidden}
-  #art{width:84px;height:84px;border-radius:10px;flex:none;background:#1d1d20 center/cover;display:grid;place-items:center;font-size:28px}
+  const css = `*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;gap:12px;align-items:center;padding:12px;background:radial-gradient(circle at 100% 0,#2f8bff55,transparent 55%),radial-gradient(circle at 0 100%,#ff8a1f33,transparent 55%) #060a1c;color:#f3f6ff;font:14px/1.3 system-ui,sans-serif;overflow:hidden}
+  #art{width:84px;height:84px;border-radius:10px;flex:none;background:#0b1124 center/cover;display:grid;place-items:center;font-size:28px}
   .m{flex:1;min-width:0}.t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s{color:#c9c4ee;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .r{display:flex;gap:8px;margin-top:8px;align-items:center}
-  button{width:38px;height:38px;border:0;border-radius:50%;background:#ffffff22;color:#fff;padding:8px;cursor:pointer}button.p{background:#d6ff3d;color:#0c0c0d;width:44px;height:44px}
+  button{width:38px;height:38px;border:0;border-radius:50%;background:#ffffff22;color:#fff;padding:8px;cursor:pointer}button.p{background:linear-gradient(120deg,#ff8a1f,#ffb340);color:#1b0e00;width:44px;height:44px}
   button:hover{filter:brightness(1.2)}svg{width:100%;height:100%;fill:currentColor;display:block}
-  .b{height:4px;background:#ffffff26;border-radius:4px;margin-top:10px;overflow:hidden}.b i{display:block;height:100%;width:0;background:#d6ff3d}`;
+  .b{height:4px;background:#ffffff26;border-radius:4px;margin-top:10px;overflow:hidden}.b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f8bff,#ff8a1f)}`;
 
   function sync() {
     if (!pw || pw.closed) return;
     const d = pw.document, s = queue[cur];
     if (!s) return;
     const u = songImg(s);
-    d.getElementById("art").style.backgroundImage = u ? `url('${u}')` : "";
-    d.getElementById("art").textContent = u ? "" : "♪";
+    d.getElementById("art").style.backgroundImage = `url('${new URL(u, location.href).href}')`;
     d.getElementById("t").textContent = s.title;
     d.getElementById("s").textContent = s.artist;
     d.getElementById("pp").innerHTML = icon(a.paused ? "play" : "pause");
