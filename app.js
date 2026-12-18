@@ -62,16 +62,8 @@ async function post(body) {
   if (j.error) throw new Error(j.error);
   return j;
 }
-// Same as post() but reports upload progress (fetch can't).
-const send = (body, prog) => new Promise((ok, no) => {
-  const x = new XMLHttpRequest();
-  x.open("POST", SCRIPT_URL);
-  x.upload.onprogress = e => e.lengthComputable && prog(e.loaded, e.total);
-  x.upload.onload = () => prog(-1);
-  x.onload = () => { let j; try { j = JSON.parse(x.responseText) } catch { return no(new Error("The server sent an unexpected reply. Check the Apps Script deployment.")) } j.error ? no(new Error(j.error)) : ok(j) };
-  x.onerror = x.ontimeout = () => no(new Error("Upload failed. Check your internet connection and try again."));
-  x.send(JSON.stringify(body));
-});
+// Uploads use fetch too. A progress listener on XMLHttpRequest forces a CORS preflight, which Apps Script rejects.
+const send = body => post(body);
 
 function apply(j) {
   const sig = JSON.stringify([j.songs, j.albums, j.collections]), changed = sig !== lastSig || !loaded;
@@ -217,11 +209,8 @@ function upload() {
       const body = { action: "add", password: $("secret").value, albumPassword: $("apw").hidden ? "" : $("apw").value,
         file: f ? { type, data: await readB64(f) } : null, cover: await shrink($("cover").files[0]), albumCover: await shrink($("acover").files[0]),
         song: { driveId: id, title: v("title"), artist: v("artist"), album: v("album") } };
-      if (f) { wrap.classList.remove("ind"); bar.style.width = "0"; ptxt.textContent = "Uploading 0%" } else ptxt.textContent = "Saving…";
-      const j = await send(body, (l, t) => {
-        if (l < 0) { wrap.classList.add("ind"); bar.style.width = ""; ptxt.textContent = "Uploaded. Finishing up on Google Drive…"; return }
-        const pc = Math.min(100, Math.round(l / t * 100)); bar.style.width = pc + "%"; ptxt.textContent = `Uploading ${pc}% · ${mb(l)} of ${mb(t)} MB`;
-      });
+      ptxt.textContent = f ? "Uploading to Google Drive. Keep this page open until it finishes…" : "Saving…";
+      const j = await send(body);
       wrap.classList.remove("ind"); bar.style.width = "100%"; ptxt.textContent = "Done";
       apply(j);
       $("msg").className = "ok";
