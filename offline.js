@@ -23,6 +23,8 @@
     catch (e) { if (!body && localStorage[SONGS]) return JSON.parse(localStorage[SONGS]); throw e }
   };
   sync(true);
+  const syncNow = sync;
+  sync = function (first) { if (!a.paused && !first) return; return syncNow(first) }; // never refresh the list while a song is playing
 
   // Saved songs play from the cache through the service worker.
   const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
@@ -34,6 +36,21 @@
     ids.delete(m[1]); keep(); mark();
     if (s && navigator.onLine) { d.set.call(a, stream(s)); a.play().catch(() => {}) }
   });
+  // If the connection returns and playback drops by itself, pick it up again where it was.
+  let netAt = 0, lastIn = 0, pos = 0, tries = 0;
+  for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => lastIn = Date.now(), true);
+  a.addEventListener("timeupdate", () => { if (!a.paused) pos = a.currentTime });
+  const lost = () => { if (!netAt || Date.now() - netAt > 8000 || Date.now() - lastIn < 1500 || a.ended || tries > 3) return; tries++; setTimeout(resume, 250) };
+  for (const ev of ["pause", "emptied", "abort", "stalled"]) a.addEventListener(ev, lost);
+  function resume() {
+    const s = queue[cur]; if (!s || !a.paused) return;
+    if (a.error || a.readyState === 0) { d.set.call(a, ids.has(s.id) ? "/_offline/" + s.id : stream(s)); a.addEventListener("loadedmetadata", () => { a.currentTime = pos; a.play().catch(() => {}) }, { once: true }) }
+    else a.play().catch(() => {});
+  }
+  const pill = document.createElement("button"); pill.id = "reconn"; pill.className = "ghost"; pill.hidden = true;
+  pill.textContent = "You’re back online. Tap to reconnect and refresh";
+  pill.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60";
+  pill.onclick = () => { pill.hidden = true; syncNow(true) }; document.body.append(pill);
   const _play = play;
   play = function (id) {
     if (!navigator.onLine && !ids.has(id)) return toast("This song isn’t saved for offline. Tap its download button while online.");
@@ -45,7 +62,7 @@
     document.querySelectorAll("[data-play]").forEach(r => r.classList.toggle("off-ok", ids.has(r.dataset.play)));
   }
   new MutationObserver(mark).observe(view, { childList: true, subtree: true }); mark();
-  const net = () => { document.body.classList.toggle("is-offline", !navigator.onLine); if (!navigator.onLine) toast("You’re offline. Saved songs still play."); else sync() };
+  const net = () => { document.body.classList.toggle("is-offline", !navigator.onLine); if (!navigator.onLine) toast("You’re offline. Saved songs still play."); else { pill.hidden = false; netAt = Date.now(); tries = 0 } };
   addEventListener("online", net); addEventListener("offline", net);
   if (!navigator.onLine) document.body.classList.add("is-offline");
 
