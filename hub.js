@@ -20,7 +20,7 @@
     catch (e) { if (/log in/i.test(e.message)) { auth = null; localStorage.removeItem("frzAuth") } }
     mark();
   }
-  const ent = it => typeof it === "object" ? { t: it.title || it.link, link: it } : (s => ({ t: s && !s.locked ? s.title : "Removed or locked song", s }))(songs.find(x => x.id === it));
+  const ent = it => typeof it === "object" ? { t: (it.title || it.link) + (it.author ? " · " + it.author : ""), link: it } : (s => ({ t: s && !s.locked ? s.title : "Removed or locked song", s }))(songs.find(x => x.id === it));
 
   // ---- YouTube and Spotify (beta): official embeds only; their ads and previews are their own ----
   const yt = id => /^[\w-]{11}$/.test(id) && { kind: "yt", embed: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1` };
@@ -38,22 +38,41 @@
     return null;
   }
   const box = document.createElement("div"); box.id = "linkbox"; box.hidden = true;
-  box.innerHTML = `<button class="ghost" data-x aria-label="Close video or Spotify player">Close</button><iframe title="YouTube or Spotify player" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  box.innerHTML = `<div class="lbar" tabindex="0" role="group" aria-label="Player. Drag to move it, or use the arrow keys."><img src="/logo.jpg" alt="" width="36" height="36"><span class="ltxt"><b class="lt"></b><small class="la"></small></span><button class="ghost" data-sz>Smaller</button><button class="ghost" data-sv>Save</button><button class="ghost" data-x aria-label="Close player">Close</button></div><iframe title="YouTube or Spotify player" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="lgrip" tabindex="0" role="separator" aria-label="Resize player. Use the arrow keys."></div>`;
   document.body.append(box);
-  box.querySelector("[data-x]").onclick = () => { box.hidden = true; box.querySelector("iframe").src = "about:blank" };
-  function playLink(url) {
-    const p = parseLink(url); if (!p) return toast("Paste a YouTube or Spotify link.");
-    a.pause(); const f = box.querySelector("iframe"); f.height = p.kind === "sp" ? 152 : 203; f.src = p.embed; box.hidden = false; dlg.open && dlg.close();
+  const bar = box.querySelector(".lbar"), grip = box.querySelector(".lgrip"), fr = box.querySelector("iframe");
+  let kind = "yt", linkNow = { link: "", title: "", author: "" };
+  const minH = () => kind === "sp" ? 190 : 270;
+  const size = (w, h) => { box.style.width = Math.max(200, Math.min(innerWidth, w)) + "px"; box.style.height = Math.max(minH(), Math.min(innerHeight, h)) + "px" };
+  const place = (l, t) => { const r = box.getBoundingClientRect(); box.style.left = Math.max(0, Math.min(innerWidth - r.width, l)) + "px"; box.style.top = Math.max(0, Math.min(innerHeight - 60, t)) + "px"; box.style.right = box.style.bottom = "auto" };
+  bar.onpointerdown = e => { if (e.target.closest("button")) return; const r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; bar.setPointerCapture(e.pointerId); bar.onpointermove = m => place(m.clientX - dx, m.clientY - dy); bar.onpointerup = () => { bar.onpointermove = null } };
+  const arrows = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
+  bar.onkeydown = e => { const k = arrows[e.key]; if (!k) return; e.preventDefault(); const r = box.getBoundingClientRect(); place(r.left + k[0], r.top + k[1]) };
+  grip.onpointerdown = e => { const r = box.getBoundingClientRect(); grip.setPointerCapture(e.pointerId); grip.onpointermove = m => size(m.clientX - r.left, m.clientY - r.top); grip.onpointerup = () => { grip.onpointermove = null } };
+  grip.onkeydown = e => { const k = arrows[e.key]; if (!k) return; e.preventDefault(); size(box.offsetWidth + k[0], box.offsetHeight + k[1]) };
+  box.querySelector("[data-x]").onclick = () => { box.hidden = true; fr.src = "about:blank" };
+  box.querySelector("[data-sz]").onclick = e => { const s = box.classList.toggle("small"); size(s ? 240 : 340, s ? 0 : 300); e.target.textContent = s ? "Larger" : "Smaller" };
+  box.querySelector("[data-sv]").onclick = () => {
+    if (!auth) return toast("Log in to save songs to your profile.");
+    if (prof.saved.some(x => x.link === linkNow.link)) return toast("Already saved.");
+    prof.saved.push({ ...linkNow, title: linkNow.title || linkNow.link }); saveProf(); toast("Saved to your profile.");
+  };
+  const showMeta = () => { box.querySelector(".lt").textContent = linkNow.title || "Loading details…"; box.querySelector(".la").textContent = linkNow.author || (kind === "sp" ? "Spotify" : "YouTube") };
+  async function details(url) {
+    const p = parseLink(url);
+    try { const r = await fetch((p.kind === "yt" ? "https://www.youtube.com/oembed?format=json&url=" : "https://open.spotify.com/oembed?url=") + enc(url)), j = await r.json(); return { title: j.title || "", author: j.author_name || "" } } catch { return { title: "", author: "" } }
   }
-  async function titleOf(url) {
-    const p = parseLink(url); if (!p) return "";
-    try { const r = await fetch((p.kind === "yt" ? "https://www.youtube.com/oembed?format=json&url=" : "https://open.spotify.com/oembed?url=") + enc(url)); return (await r.json()).title || "" } catch { return "" }
+  function playLink(url, meta) {
+    const p = parseLink(url); if (!p) return toast("Paste a YouTube or Spotify link.");
+    a.pause(); kind = p.kind; linkNow = { link: url, title: meta?.title || "", author: meta?.author || "" };
+    box.hidden = false; fr.src = p.embed; size(box.offsetWidth || 340, Math.max(box.offsetHeight || 300, minH())); showMeta(); dlg.open && dlg.close();
+    if (!linkNow.title) details(url).then(d => { if (linkNow.link === url) { linkNow.title = d.title; linkNow.author = d.author; showMeta() } });
   }
 
   // ---- playing lists ----
   function playItems(items) {
     const os = items.map(ent), list = os.filter(o => o.s && !locked(o.s)).map(o => full(o.s));
-    if (!list.length) { const l = os.find(o => o.link); return l ? playLink(l.link.link) : toast("Nothing playable here. Songs may be locked or removed.") }
+    if (!list.length) { const l = os.find(o => o.link); return l ? playLink(l.link.link, l.link) : toast("Nothing playable here. Songs may be locked or removed.") }
     queue = list; cur = 0; added = 0; dlg.open && dlg.close(); start();
   }
 
@@ -69,7 +88,10 @@
 #hub li select{width:auto;margin:0}.acts{display:flex;gap:8px;flex-wrap:wrap}.jid{font:800 2rem monospace;letter-spacing:.1em}
 [data-fav]{opacity:.5}[data-fav].faved{opacity:1;color:#ff5c8a}
 [data-c=repeat][data-mode=one]{position:relative}[data-c=repeat][data-mode=one]::after{content:"1";position:absolute;right:7px;bottom:3px;font:700 11px sans-serif}
-#linkbox{position:fixed;right:12px;bottom:96px;width:min(380px,92vw);z-index:55;background:#10162e;border:1px solid #ffffff30;border-radius:14px;padding:8px}#linkbox iframe{width:100%;border:0;border-radius:10px;margin-top:6px}
+#linkbox{position:fixed;right:12px;bottom:96px;width:340px;height:300px;max-width:100vw;z-index:55;display:flex;flex-direction:column;background:#10162e;border:1px solid #ffffff30;border-radius:14px;padding:6px;box-shadow:0 12px 40px #000a}
+#linkbox[hidden]{display:none}.lbar{display:flex;gap:8px;align-items:center;cursor:grab;touch-action:none;padding:2px}.lbar img{border-radius:8px;flex:none}.ltxt{flex:1;min-width:0}.ltxt b,.ltxt small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbar button{min-height:36px;padding:6px 10px;font-size:.8rem}#linkbox iframe{flex:1;min-height:0;width:100%;border:0;border-radius:10px;margin-top:6px}
+.lgrip{position:absolute;right:0;bottom:0;width:28px;height:28px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#fffa 50%);border-radius:0 0 14px 0}
 #jbadge{margin-left:8px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
   document.head.append(sty);
   const hb = document.createElement("button"); hb.className = "ghost"; hb.textContent = "Account & Jam"; hb.onclick = () => openHub("profile");
@@ -116,7 +138,9 @@
     if (k === "close") dlg.close();
     else if (k === "signin" || k === "signup") {
       b.disabled = true; b.textContent = "Please wait…";
-      try { const u = $("au").value.trim().toLowerCase(), j = await api({ action: k, u, p: $("ap").value, n: $("an").value }); auth = { token: j.token, name: j.name, u }; prof = j.profile; keep(); mark(); draw() }
+      try { const u = $("au").value.trim().toLowerCase(), j = await api({ action: k, u, p: $("ap").value, n: $("an").value });
+        if (j.admin) { sessionStorage.frzAdmin = JSON.stringify({ user: $("au").value.trim(), key: $("ap").value }); location.href = "/portal"; return }
+        auth = { token: j.token, name: j.name, u }; prof = j.profile; keep(); mark(); draw() }
       catch (x) { toast(x.message); draw() }
     }
     else if (k === "logout") { auth = null; prof = { saved: [], playlists: [] }; localStorage.removeItem("frzAuth"); localStorage.removeItem("frzProf"); mark(); draw() }
@@ -129,7 +153,7 @@
     else if (k === "lplay") playLink($("lk").value);
     else if (k === "lsave") {
       if (!auth) return toast("Log in to save links."); const url = $("lk").value.trim(); if (!parseLink(url)) return toast("Paste a YouTube or Spotify link.");
-      prof.saved.push({ link: url, title: (await titleOf(url)) || url }); saveProf(); toast("Saved to your profile."); $("lk").value = "";
+      { const d = await details(url); prof.saved.push({ link: url, title: d.title || url, author: d.author }) } saveProf(); toast("Saved to your profile."); $("lk").value = "";
     }
     else if (k === "jcreate") jamStart("create");
     else if (k === "jjoin") jamStart("join");

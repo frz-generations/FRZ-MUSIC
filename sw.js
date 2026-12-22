@@ -1,4 +1,4 @@
-const SHELL = "frz-shell-v5", AUDIO = "frz-audio-v1";
+const SHELL = "frz-shell-v6", AUDIO = "frz-audio-v1";
 const FILES = ["/", "/index.html", "/style.css", "/app.js?v=5", "/config.js", "/pip.js", "/offline.js", "/cover.js", "/hub.js", "/logo.jpg", "/favicon.png", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
 const CDN = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|drive\.google\.com|googleusercontent\.com)$/;
 
