@@ -53,9 +53,19 @@ function draw() {
   const n = pendingCount();
   app.innerHTML = `<div class="ptop"><div class="brand"><img src="/logo.jpg" alt=""><b>FRZ <span>Music</span> · Owner</b></div>
     <div class="tools"><button class="ghost" data-a="refresh">Refresh</button><a class="btn ghost" href="/">View site</a><button class="ghost" data-a="logout">Sign out</button></div></div>
-  <div class="tabs">${[["songs", "Songs"], ["albums", "Albums"], ["featured", "Featured"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}${k === "songs" && n ? `<i>${n}</i>` : ""}</button>`).join("")}</div>
-  <div id="pane">${tab === "songs" ? songsPane() : tab === "albums" ? albumsPane() : featuredPane()}</div>`;
+  <div class="tabs">${[["tray", "Contributions"], ["songs", "Songs"], ["albums", "Albums"], ["featured", "Featured"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}${(k === "songs" ? n : k === "tray" ? (data.tray || []).length : 0) ? `<i>${k === "songs" ? n : data.tray.length}</i>` : ""}</button>`).join("")}</div>
+  <div id="pane">${tab === "songs" ? songsPane() : tab === "albums" ? albumsPane() : tab === "tray" ? trayPane() : featuredPane()}</div>`;
   const s = $("search"); if (s) { s.oninput = () => { q = s.value; const pane = $("rows"); if (pane) pane.innerHTML = songRows() } }
+}
+
+/* ---- contribution tray ---- */
+function trayPane() {
+  const t = data.tray || [];
+  if (!t.length) return `<p class="empty">Nothing waiting. Songs and playlists that members contribute appear here.</p>`;
+  return t.map(x => `<div class="prow"><div class="info"><b>${x.kind === "playlist" ? "Playlist" : "Song"}: ${esc(x.kind === "playlist" ? x.album : x.songs[0].title)}</b>
+    <small>By ${esc(x.ownerName)} · album “${esc(x.album)}” · ${x.songs.length} song${x.songs.length > 1 ? "s" : ""}</small>
+    ${x.songs.map(s => `<small><a href="https://drive.google.com/file/d/${esc(s.driveId)}/view" target="_blank" rel="noopener">Listen: ${esc(s.title)}</a></small>`).join("")}</div>
+    <div class="acts"><button data-a="trayApprove" data-id="${esc(x.key)}">Approve</button><button class="danger" data-a="trayReject" data-id="${esc(x.key)}">${confirmId === "t" + x.key ? "Confirm reject" : "Reject"}</button></div></div>`).join("");
 }
 
 /* ---- songs ---- */
@@ -125,6 +135,8 @@ app.addEventListener("click", async e => {
   switch (d.a) {
     case "refresh": return refresh();
     case "logout": return logout();
+    case "trayApprove": return act("trayApprove", { key: d.id }, "Approved. It is in the main library now.");
+    case "trayReject": return twice("t" + d.id, () => act("trayReject", { key: d.id }, "Rejected. The member can see that it was not accepted."));
     case "approve": return act("approve", { id: d.id }, "Approved. It is live now.");
     case "unrestrict": return act("unrestrict", { id: d.id }, "Restriction removed.");
     case "restrict": { const pw = await ask("Set a password for this song. Listeners will need it to unlock the song.", "New song password"); if (pw) act("restrict", { id: d.id, password: pw }, "Song restricted."); return }
@@ -141,3 +153,7 @@ app.addEventListener("click", async e => {
 });
 
 if (auth) { call("login").then(d => { data = d; portal() }).catch(() => loginView()) } else loginView();
+
+// Show messages above any open dialog.
+(() => { const t = $("toast"); if (!t || !t.showPopover) return; t.setAttribute("popover", "manual");
+  new MutationObserver(() => { try { if (t.matches(":popover-open")) t.hidePopover(); if (t.textContent.trim()) t.showPopover() } catch {} }).observe(t, { childList: true, characterData: true, subtree: true }) })();

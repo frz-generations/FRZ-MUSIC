@@ -196,3 +196,5 @@ dialog p{margin-top:0}
 .editor .pickl label{display:flex;align-items:center;gap:6px;padding:5px 0;color:var(--ink);font-size:.92rem;cursor:pointer}
 .editor .pickl label small{margin-left:auto;display:inline}
 .empty{color:var(--dim);padding:20px 4px}
+
+#toast[popover]{inset:auto;top:16px;left:50%;margin:0;border:0;translate:-50% 0}

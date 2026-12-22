@@ -8,19 +8,24 @@
     if (j && j.now) { smp.push({ r: t1 - t0, o: j.now - (t0 + t1) / 2 }); if (smp.length > 8) smp.shift(); off = smp.reduce((m, x) => x.r < m.r ? x : m).o }
     return j;
   }
-  let auth = null, prof = { saved: [], playlists: [] }, tab = "profile", jam = null, nudge = +localStorage.frzNudge || 0, timers = [];
-  try { auth = JSON.parse(localStorage.frzAuth || "null"); prof = JSON.parse(localStorage.frzProf || "null") || prof } catch {}
-  const keep = () => { try { localStorage.frzAuth = JSON.stringify(auth); localStorage.frzProf = JSON.stringify(prof) } catch {} };
+  let auth = null, prof = { saved: [], playlists: [] }, media = [], contrib = null, look = {}, tab = "profile", jam = null, nudge = +localStorage.frzNudge || 0, timers = [];
+  try { auth = JSON.parse(localStorage.frzAuth || "null"); prof = JSON.parse(localStorage.frzProf || "null") || prof; media = JSON.parse(localStorage.frzMedia || "[]"); look = JSON.parse(localStorage.frzLook || "{}") } catch {}
+  const keep = () => { try { localStorage.frzAuth = JSON.stringify(auth); localStorage.frzProf = JSON.stringify(prof); localStorage.frzMedia = JSON.stringify(media); localStorage.frzLook = JSON.stringify(look) } catch {} };
   const guest = () => jam && jam.role === "guest";
   const denied = () => toast("Only the host controls the jam.");
   const saveProf = () => { keep(); mark(); return api({ action: "profile_set", token: auth.token, profile: prof }).catch(e => toast(e.message)) };
   async function loadProf() {
     if (!auth) return;
-    try { const j = await api({ action: "me", token: auth.token }); prof = j.profile; auth.name = j.name; keep() }
+    try { const j = await api({ action: "me", token: auth.token }); prof = j.profile; media = j.media || []; auth.name = j.name; adoptLook(); keep() }
     catch (e) { if (/log in/i.test(e.message)) { auth = null; localStorage.removeItem("frzAuth") } }
-    mark();
+    mark(); drawBar();
   }
-  const ent = it => typeof it === "object" ? { t: (it.title || it.link) + (it.author ? " · " + it.author : ""), link: it } : (s => ({ t: s && !s.locked ? s.title : "Removed or locked song", s }))(songs.find(x => x.id === it));
+  const asSong = m => ({ id: m.id, title: m.title, artist: (auth && auth.name) || "Me", album: "My media", albumSlug: "my-media", slug: m.id, driveId: m.driveId, cover: m.cover });
+  const ent = it => {
+    if (typeof it === "object") return { t: (it.title || it.link) + (it.author ? " · " + it.author : ""), link: it };
+    const s = songs.find(x => x.id === it); if (s) return { t: s.locked ? "Locked song" : s.title, s };
+    const m = media.find(x => x.id === it); return m ? { t: m.title + " (mine)", m } : { t: "Removed or locked song" };
+  };
 
   // ---- YouTube and Spotify (beta): official embeds only; their ads and previews are their own ----
   const yt = id => /^[\w-]{11}$/.test(id) && { kind: "yt", embed: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1` };
@@ -71,7 +76,7 @@
 
   // ---- playing lists ----
   function playItems(items) {
-    const os = items.map(ent), list = os.filter(o => o.s && !locked(o.s)).map(o => full(o.s));
+    const os = items.map(ent), list = os.map(o => o.m ? asSong(o.m) : o.s && !locked(o.s) ? full(o.s) : null).filter(Boolean);
     if (!list.length) { const l = os.find(o => o.link); return l ? playLink(l.link.link, l.link) : toast("Nothing playable here. Songs may be locked or removed.") }
     queue = list; cur = 0; added = 0; dlg.open && dlg.close(); start();
   }
@@ -94,25 +99,88 @@
 .lgrip{position:absolute;right:0;bottom:0;width:28px;height:28px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#fffa 50%);border-radius:0 0 14px 0}
 #jbadge{margin-left:8px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
   document.head.append(sty);
-  const hb = document.createElement("button"); hb.className = "ghost"; hb.textContent = "Account & Jam"; hb.onclick = () => openHub("profile");
-  const jb = document.createElement("button"); jb.id = "jbadge"; jb.hidden = true; jb.onclick = () => openHub("jam");
-  document.querySelector("header").append(hb, jb);
-  function openHub(t) { tab = t; draw(); dlg.showModal() }
-  const names = { profile: "Profile", jam: "Jam (beta)", links: "YouTube & Spotify (beta)" };
-  function draw() {
-    const body = { profile: pHtml, jam: jHtml, links: lHtml }[tab]();
-    dlg.innerHTML = `<div class="hubbar" role="tablist">${Object.keys(names).map(t => `<button role="tab" aria-selected="${t === tab}" class="${t === tab ? "" : "ghost"}" data-tab="${t}">${names[t]}</button>`).join("")}<button class="ghost" data-a="close">Close</button></div>${body}`;
+  const sty2 = document.createElement("style");
+  sty2.textContent = `#acct{max-width:960px;margin:0 auto;padding:4px 20px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#acct .hi{font-weight:800;margin-right:6px}#acct button{min-height:44px}
+.note{background:#ffffff12;border:1px solid #ffffff25;border-radius:12px;padding:10px 12px;font-size:.92rem}.cbox{border:1px solid #62b8ff;border-radius:14px;padding:12px;margin:12px 0}
+.chk{display:flex;gap:10px;align-items:flex-start}#hub .chk input{width:auto;min-height:0;margin:4px 0 0}.hubmsg{margin:0 0 8px;color:#ffb4b4;font-weight:600}.hubmsg:empty{display:none}
+#toast[popover]{inset:auto;top:16px;left:50%;margin:0;border:0;translate:-50% 0}`;
+  document.head.append(sty2);
+  const acct = document.createElement("nav"); acct.id = "acct"; acct.setAttribute("aria-label", "Your account");
+  document.querySelector("header").after(acct);
+  const drawBar = () => {
+    acct.innerHTML = (auth ? `<span class="hi">Hi, ${esc(auth.name || auth.u || "")}</span><button data-o="profile">Profile</button><button class="ghost" data-o="media">My media</button>` : `<span class="hi">Welcome to FRZ Music</span><button data-o="profile">Log in or create account</button>`)
+      + `<button class="ghost" data-o="jam">Jam${jam ? " · " + esc(jam.id) : ""}</button><button class="ghost" data-o="look">Look</button><button class="ghost" data-o="links">YouTube &amp; Spotify</button>` + (auth ? `<button class="ghost" data-out>Log out</button>` : "");
+  };
+  acct.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.out) logout(); else openHub(b.dataset.o) };
+  function logout() { auth = null; prof = { saved: [], playlists: [] }; media = []; contrib = null; localStorage.removeItem("frzAuth"); localStorage.removeItem("frzProf"); localStorage.removeItem("frzMedia"); drawBar(); mark(); if (dlg.open) draw(); toast("You are logged out.") }
+  // Messages must show above the open panel: put the toast in the top layer and mirror it inside the panel.
+  const tt = $("toast");
+  if (tt && tt.showPopover) { tt.setAttribute("popover", "manual"); new MutationObserver(() => { const m = tt.textContent.trim(); try { if (tt.matches(":popover-open")) tt.hidePopover(); if (m) tt.showPopover() } catch {} const hm = $("hubmsg"); if (m && hm && dlg.open) hm.textContent = m }).observe(tt, { childList: true, characterData: true, subtree: true }) }
+
+  // ---- look: theme, colours and layout ----
+  const DEF = { theme: "neon", accent: "", cols: "1", dens: "comfy", tile: "normal", text: "normal", motion: "on" };
+  const THEMES = { neon: {},
+    midnight: { "--bg": "#0a0a0f", "--panel": "#14141c", "--panel2": "#1c1c28", "--line": "#2a2a3a", "--blue": "#8f9bff", "--sky": "#c4cbff", "--orange": "#e5e7ff", "--amber": "#c9cdf5" },
+    sunset: { "--bg": "#150a1f", "--panel": "#1f1030", "--panel2": "#2a1640", "--line": "#43245f", "--blue": "#b44bff", "--sky": "#e08bff", "--orange": "#ff5c8a", "--amber": "#ffb36b" },
+    forest: { "--bg": "#06140e", "--panel": "#0b2016", "--panel2": "#10301f", "--line": "#1d4a31", "--blue": "#2fd08a", "--sky": "#7bf0b8", "--orange": "#d6ff4a", "--amber": "#f2ff9a" },
+    light: { "--bg": "#f3f5ff", "--panel": "#ffffff", "--panel2": "#e9edfb", "--line": "#cfd6ef", "--ink": "#10162e", "--dim": "#4a5580", "--blue": "#1f6fe0", "--sky": "#1553b0", "--orange": "#d9560b", "--amber": "#b84500" } };
+  const lookEl = document.createElement("style"); document.head.append(lookEl);
+  function applyLook(save) {
+    const L = { ...DEF, ...look }, v = { ...(THEMES[L.theme] || {}) };
+    if (L.accent) { v["--orange"] = L.accent; v["--amber"] = `color-mix(in srgb, ${L.accent} 70%, white)` }
+    lookEl.textContent = `:root{${Object.entries(v).map(([k, x]) => k + ":" + x).join(";")};--grad:linear-gradient(110deg,var(--blue),var(--orange))}`
+      + (L.theme === "light" ? "html{color-scheme:light}" : "")
+      + "#bg{background-color:var(--bg);background-image:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--blue) 33%,transparent),transparent 38%),radial-gradient(circle at 92% 92%,color-mix(in srgb,var(--orange) 27%,transparent),transparent 40%)}"
+      + (L.cols === "2" ? "#view{display:flex;flex-wrap:wrap;gap:0 12px}#view>*{flex:0 0 100%}#view>.song{flex:1 1 calc(50% - 12px);min-width:260px}" : "")
+      + (L.dens === "compact" ? ".song{padding:3px 6px!important}h2{margin:18px 0 8px}" : "")
+      + (L.tile === "large" ? ".grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important}" : L.tile === "small" ? ".grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))!important}" : "")
+      + `html{font-size:${{ normal: "100%", large: "112%", xl: "125%" }[L.text] || "100%"}}` + (L.motion === "off" ? "*{animation:none!important;transition:none!important}" : "");
+    if (save) { try { localStorage.frzLook = JSON.stringify(look) } catch {} if (auth) { prof.look = look; clearTimeout(applyLook.t); applyLook.t = setTimeout(saveProf, 800) } }
   }
+  function adoptLook() { if (prof.look && Object.keys(prof.look).length) look = prof.look; else if (Object.keys(look).length) prof.look = look; applyLook() }
+  function openHub(t) { tab = t; draw(); dlg.showModal() }
+  const names = { profile: "Profile", media: "My media", jam: "Jam (beta)", links: "YouTube & Spotify (beta)", look: "Look" };
+  function draw() {
+    const body = { profile: pHtml, media: mHtml, jam: jHtml, links: lHtml, look: kHtml }[tab]();
+    dlg.innerHTML = `<div class="hubbar" role="tablist">${Object.keys(names).map(t => `<button role="tab" aria-selected="${t === tab}" class="${t === tab ? "" : "ghost"}" data-tab="${t}">${names[t]}</button>`).join("")}<button class="ghost" data-a="close">Close</button></div><p id="hubmsg" class="hubmsg" role="alert"></p>${body}`;
+  }
+  const NOTE = `<p class="note"><b>Where your files go:</b> songs you add are saved to FRZ Drive, so FRZ admins can view them. If you choose to contribute one, an admin may move it to the main library. Then your name becomes the author, and you choose the album name. Nothing goes to the main library unless you allow it.</p>`;
+  const ST = { private: "Only you", pending: "Waiting for admin", approved: "In the main library", rejected: "Not accepted" };
+  const sOpts = () => prof.playlists.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
+  const cbox = () => !contrib ? "" : `<div class="cbox" role="group" aria-label="Contribute"><h4>Contribute ${contrib.kind === "playlist" ? "playlist" : "song"}</h4><p>${contrib.ids.length} song${contrib.ids.length > 1 ? "s" : ""}. The author name will be <b>${esc(auth.name || auth.u)}</b>. You choose the album name.</p>
+    <label>Album name<input id="ca" maxlength="100" value="${esc(contrib.name)}"></label><label class="chk"><input id="cg" type="checkbox"> I allow FRZ admins to view this and add it to the main library under my name.</label>
+    <div class="acts"><button data-a="csend">Send to admins</button><button class="ghost" data-a="ccancel">Cancel</button></div></div>`;
   function pHtml() {
-    if (!auth) return `<p>Log in to keep your saved songs and playlists. Everyone can listen without an account.</p>
+    if (!auth) return `<p>Log in to keep saved songs, playlists and your own media. Everyone can listen without an account.</p>${NOTE}
       <label>Username<input id="au" autocomplete="username"></label><label>Password (6+ characters)<input id="ap" type="password" autocomplete="current-password"></label>
       <label>Display name (new accounts only)<input id="an" autocomplete="nickname"></label>
+      <label class="chk"><input id="ak" type="checkbox"> I understand how my files are stored (needed to create an account)</label>
       <div class="acts"><button data-a="signin">Log in</button><button class="ghost" data-a="signup">Create account</button></div>`;
-    const opts = prof.playlists.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
-    return `<p><b>Hi, ${esc(auth.name || "")}</b> <button class="ghost" data-a="logout">Log out</button></p>
-      <h3>Saved</h3><ul>${prof.saved.map((it, i) => `<li><span>${esc(ent(it).t)}</span><button class="ghost" data-a="ps" data-i="${i}" aria-label="Play ${esc(ent(it).t)}">Play</button>${prof.playlists.length ? `<select data-add="${i}" aria-label="Add to playlist"><option value="">+ Playlist</option>${opts}</select>` : ""}<button class="ghost" data-a="rs" data-i="${i}" aria-label="Remove ${esc(ent(it).t)}">Remove</button></li>`).join("") || "<li>Tap the heart on any song to save it here.</li>"}</ul>
+    const opts = sOpts();
+    return `<p><b>Hi, ${esc(auth.name || auth.u || "")}</b></p>${cbox()}
+      <h3>Saved</h3><ul>${prof.saved.map((it, i) => `<li><span>${esc(ent(it).t)}</span><button class="ghost" data-a="ps" data-i="${i}" aria-label="Play ${esc(ent(it).t)}">Play</button>${prof.playlists.length ? `<select data-add="s:${i}" aria-label="Add to playlist"><option value="">+ Playlist</option>${opts}</select>` : ""}<button class="ghost" data-a="rs" data-i="${i}" aria-label="Remove ${esc(ent(it).t)}">Remove</button></li>`).join("") || "<li>Tap the heart on any song to save it here.</li>"}</ul>
       <h3>Playlists</h3><label>New playlist name<input id="pn" maxlength="60"></label><button data-a="newpl">Create playlist</button>
-      ${prof.playlists.map((p, pi) => `<h4>${esc(p.name)}</h4><div class="acts"><button data-a="pp" data-p="${pi}">Play all</button><button class="ghost" data-a="dp" data-p="${pi}">Delete playlist</button></div><ul>${p.items.map((it, ii) => `<li><span>${esc(ent(it).t)}</span><button class="ghost" data-a="ri" data-p="${pi}" data-i="${ii}" aria-label="Remove from playlist">Remove</button></li>`).join("")}</ul>`).join("")}`;
+      ${prof.playlists.map((p, pi) => `<h4>${esc(p.name)}</h4><div class="acts"><button data-a="pp" data-p="${pi}">Play all</button><button class="ghost" data-a="pcontrib" data-p="${pi}">Contribute playlist</button><button class="ghost" data-a="dp" data-p="${pi}">Delete playlist</button></div><ul>${p.items.map((it, ii) => `<li><span>${esc(ent(it).t)}</span><button class="ghost" data-a="ri" data-p="${pi}" data-i="${ii}" aria-label="Remove from playlist">Remove</button></li>`).join("")}</ul>`).join("")}`;
+  }
+  function mHtml() {
+    if (!auth) return `<p>Log in to save your own songs.</p><div class="acts"><button data-tab="profile">Log in or create account</button></div>`;
+    const opts = sOpts(), open = m => m.status === "private" || m.status === "rejected";
+    return `${NOTE}<h3>Add a song to your account</h3><p>It stays private to you and needs no approval.</p>
+      <label>Audio file (up to 25 MB)<input id="mf" type="file" accept="audio/*"></label><label>Title<input id="mt" maxlength="100"></label>
+      <label>Cover (optional. An MP3’s own cover is used if you skip this)<input id="mc" type="file" accept="image/*"></label><button data-a="madd">Save to my media</button>
+      ${cbox()}<h3>My media</h3><ul>${media.map((m, i) => `<li><span>${esc(m.title)}<small>${ST[m.status] || ""}${m.status === "rejected" && m.note ? ": " + esc(m.note) : ""}${m.status !== "private" && m.album ? " · album " + esc(m.album) : ""}</small></span>
+        <button class="ghost" data-a="mp" data-i="${i}" aria-label="Play ${esc(m.title)}">Play</button>${open(m) ? `<button class="ghost" data-a="mcontrib" data-i="${i}">Contribute song</button>` : ""}${m.status === "pending" ? `<button class="ghost" data-a="mwith" data-i="${i}">Withdraw</button>` : ""}
+        ${prof.playlists.length ? `<select data-add="m:${i}" aria-label="Add to playlist"><option value="">+ Playlist</option>${opts}</select>` : ""}${open(m) ? `<button class="ghost" data-a="mdel" data-i="${i}">${m.sure ? "Confirm delete" : "Delete"}</button>` : ""}</li>`).join("") || "<li>No songs yet.</li>"}</ul>`;
+  }
+  const sel = (id, label, opts, val) => `<label>${label}<select id="${id}">${opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  function kHtml() {
+    const L = { ...DEF, ...look };
+    return `<p>Change how FRZ Music looks. ${auth ? "Your choices are saved to your account, so they follow you." : "Your choices are saved on this device. Log in to take them with you."}</p>`
+      + sel("lk_theme", "Theme", [["neon", "Neon (default)"], ["midnight", "Midnight"], ["sunset", "Sunset"], ["forest", "Forest"], ["light", "Light"]], L.theme)
+      + `<label>Accent colour<input id="lk_accent" type="color" value="${L.accent || "#ff8a1f"}"></label>`
+      + sel("lk_cols", "Song list", [["1", "One column"], ["2", "Two columns"]], L.cols) + sel("lk_dens", "Spacing", [["comfy", "Comfortable"], ["compact", "Compact"]], L.dens)
+      + sel("lk_tile", "Album tiles", [["small", "Small"], ["normal", "Normal"], ["large", "Large"]], L.tile) + sel("lk_text", "Text size", [["normal", "Normal"], ["large", "Large"], ["xl", "Extra large"]], L.text)
+      + sel("lk_motion", "Animations", [["on", "On"], ["off", "Off"]], L.motion) + `<div class="acts"><button class="ghost" data-a="lreset">Reset to default</button></div>`;
   }
   function jHtml() {
     if (jam) return `<p>You are ${jam.role === "host" ? "the host of" : "in"} jam</p><div class="jid">${esc(jam.id)}</div><p>${jam.role === "guest" ? "Host: " + esc(jam.host || "") + ". The host controls play, pause, seek and songs." : "Share this ID and the passcode. Start any song and everyone follows it."}</p>
@@ -125,31 +193,68 @@
   const lHtml = () => `<p>Beta. These play in YouTube’s and Spotify’s own players. Their ads and 30-second previews are decided by them and can’t be removed. They don’t work offline and don’t sync in a jam.</p>
     <label>YouTube or Spotify link<input id="lk" inputmode="url"></label><div class="acts"><button data-a="lplay">Play</button><button class="ghost" data-a="lsave">Save to profile</button></div>`;
 
-  dlg.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id && /^(au|ap|an)$/.test(e.target.id)) dlg.querySelector('[data-a="signin"]').click() });
-  dlg.addEventListener("input", e => { if (e.target.id === "nj") { nudge = +e.target.value; localStorage.frzNudge = nudge; $("nv").textContent = nudge + " ms" } });
-  dlg.addEventListener("change", e => {
-    const i = e.target.dataset.add; if (i === undefined || e.target.value === "") return;
-    const p = prof.playlists[+e.target.value]; p.items.push(prof.saved[+i]); saveProf(); toast("Added to " + p.name); draw();
+  dlg.addEventListener("keydown", e => { if (e.key === "Enter" && /^(au|ap|an)$/.test(e.target.id)) dlg.querySelector('[data-a="signin"]')?.click() });
+  dlg.addEventListener("input", e => {
+    const id = e.target.id;
+    if (id === "nj") { nudge = +e.target.value; localStorage.frzNudge = nudge; $("nv").textContent = nudge + " ms" }
+    else if (id && id.startsWith("lk_")) { look[id.slice(3)] = e.target.value; applyLook(true) }
   });
+  dlg.addEventListener("change", e => {
+    const v = e.target.dataset.add; if (!v || e.target.value === "") return;
+    const [src, i] = v.split(":"), p = prof.playlists[+e.target.value];
+    p.items.push(src === "m" ? media[+i].id : prof.saved[+i]); saveProf(); draw(); toast("Added to " + p.name);
+  });
+  async function addMedia(b) {
+    const f = $("mf").files[0], title = $("mt").value.trim() || (f ? f.name.replace(/\.[^.]+$/, "") : "");
+    if (!f) return toast("Choose an audio file first.");
+    if (f.size > 25 * 1048576) return toast("That file is over 25 MB. Compress it and try again.");
+    b.disabled = true; b.textContent = "Saving to FRZ Drive…";
+    try {
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f) });
+      const j = await api({ action: "media_add", token: auth.token, title, file: { type: f.type || "audio/mpeg", data }, cover: await shrink($("mc").files[0] || (await coverFromFile(f)) || null) });
+      media = j.media; keep(); draw(); toast("Saved to your media. Only you can see it.");
+    } catch (x) { b.disabled = false; b.textContent = "Save to my media"; toast(x.message) }
+  }
   dlg.addEventListener("click", async e => {
     const b = e.target.closest("[data-tab],[data-a]"); if (!b) return;
     if (b.dataset.tab) { tab = b.dataset.tab; return draw() }
     const k = b.dataset.a, i = +b.dataset.i, p = +b.dataset.p;
     if (k === "close") dlg.close();
     else if (k === "signin" || k === "signup") {
+      const u = $("au").value.trim().toLowerCase(), label = b.textContent;
+      if (k === "signup" && !$("ak").checked) return toast("Please tick the box to confirm you understand how your files are stored.");
       b.disabled = true; b.textContent = "Please wait…";
-      try { const u = $("au").value.trim().toLowerCase(), j = await api({ action: k, u, p: $("ap").value, n: $("an").value });
+      try {
+        const j = await api({ action: k, u, p: $("ap").value, n: $("an").value, ack: $("ak").checked });
         if (j.admin) { sessionStorage.frzAdmin = JSON.stringify({ user: $("au").value.trim(), key: $("ap").value }); location.href = "/portal"; return }
-        auth = { token: j.token, name: j.name, u }; prof = j.profile; keep(); mark(); draw() }
-      catch (x) { toast(x.message); draw() }
+        auth = { token: j.token, name: j.name, u }; prof = j.profile; media = j.media || []; adoptLook(); keep(); drawBar(); mark(); draw(); toast("Welcome, " + j.name + "!");
+      } catch (x) { b.disabled = false; b.textContent = label; toast(x.message) }
     }
-    else if (k === "logout") { auth = null; prof = { saved: [], playlists: [] }; localStorage.removeItem("frzAuth"); localStorage.removeItem("frzProf"); mark(); draw() }
     else if (k === "ps") playItems([prof.saved[i]]);
     else if (k === "rs") { prof.saved.splice(i, 1); saveProf(); draw() }
     else if (k === "newpl") { const n = $("pn").value.trim(); if (!n) return toast("Give the playlist a name."); prof.playlists.push({ id: Date.now().toString(36), name: n.slice(0, 60), items: [] }); saveProf(); draw() }
     else if (k === "pp") playItems(prof.playlists[p].items);
     else if (k === "dp") { if (b.textContent !== "Confirm delete") return b.textContent = "Confirm delete"; prof.playlists.splice(p, 1); saveProf(); draw() }
     else if (k === "ri") { prof.playlists[p].items.splice(i, 1); saveProf(); draw() }
+    else if (k === "mp") playItems([media[i].id]);
+    else if (k === "madd") addMedia(b);
+    else if (k === "mcontrib") { contrib = { ids: [media[i].id], kind: "song", name: "" }; draw() }
+    else if (k === "pcontrib") {
+      const ids = prof.playlists[p].items.filter(id => media.some(m => m.id === id && (m.status === "private" || m.status === "rejected")));
+      if (!ids.length) return toast("This playlist has none of your own songs that can be contributed.");
+      contrib = { ids, kind: "playlist", name: prof.playlists[p].name }; draw();
+    }
+    else if (k === "ccancel") { contrib = null; draw() }
+    else if (k === "csend") {
+      try { const j = await api({ action: "contribute", token: auth.token, ids: contrib.ids, kind: contrib.kind, album: $("ca").value, agree: $("cg").checked }); media = j.media; keep(); contrib = null; draw(); toast("Sent to the FRZ admins. You can withdraw it while it waits.") }
+      catch (x) { toast(x.message) }
+    }
+    else if (k === "mwith") { try { media = (await api({ action: "media_cancel", token: auth.token, ids: [media[i].id], gid: media[i].gid })).media; keep(); draw() } catch (x) { toast(x.message) } }
+    else if (k === "mdel") {
+      if (!media[i].sure) { media[i].sure = true; return draw() }
+      try { media = (await api({ action: "media_del", token: auth.token, id: media[i].id })).media; keep(); draw(); toast("Deleted.") } catch (x) { media[i].sure = false; draw(); toast(x.message) }
+    }
+    else if (k === "lreset") { look = {}; applyLook(true); draw() }
     else if (k === "lplay") playLink($("lk").value);
     else if (k === "lsave") {
       if (!auth) return toast("Log in to save links."); const url = $("lk").value.trim(); if (!parseLink(url)) return toast("Paste a YouTube or Spotify link.");
@@ -171,7 +276,7 @@
   }, true);
 
   // ---- jam ----
-  const badge = () => { jb.hidden = !jam; if (jam) jb.textContent = jam.id };
+  const badge = () => drawBar();
   async function jamStart(kind) {
     try {
       let j;
@@ -235,5 +340,5 @@
   const _rq = renderQueue; renderQueue = function () { _rq.apply(this, arguments); mq.hidden = queue.length < 2 };
   const _st = start; start = function () { _st.apply(this, arguments); mq.hidden = queue.length < 2 };
 
-  loadProf(); mark();
+  applyLook(); drawBar(); loadProf(); mark();
 })();
